@@ -1,0 +1,47 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-stocks}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  dagit:
+    image: dagster/dagster:1.7.9
+    restart: unless-stopped
+    volumes:
+      - ./pipeline:/opt/dagster/app
+    environment:
+      DAGSTER_HOME: /opt/dagster/home
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY}
+      DATABASE_URL: ${DATABASE_URL}
+    ports:
+      - "3000:3000"
+    command: >
+      dagster-webserver -h 0.0.0.0 -p 3000
+      -w /opt/dagster/app/workspace.yaml
+
+  dagster-daemon:
+    image: dagster/dagster:1.7.9
+    restart: unless-stopped
+    volumes:
+      - ./pipeline:/opt/dagster/app
+    environment:
+      DAGSTER_HOME: /opt/dagster/home
+      ALPHA_VANTAGE_API_KEY: ${ALPHA_VANTAGE_API_KEY}
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      - postgres
+      - dagit
+    command: >
+      dagster-daemon run
+
+volumes:
+  postgres_data:
